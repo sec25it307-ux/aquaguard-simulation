@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AQUAGUARD – 3D Smart Wastewater Filtration Digital Twin</title>
+    <link rel="stylesheet" href="style.css">
+
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- Top Engineering Header -->
+    <header class="top-header">
+        <div class="brand">
+            <div class="brand-badge">AG-3D</div>
+            <div>
+                <h1>AQUAGUARD <span class="subtitle">3D SMART WASTEWATER FILTRATION DIGITAL TWIN</span></h1>
+                <p class="disclaimer-line">Compact Tabletop Engineering Prototype &bull; <span class="sim-tag">ALL SENSOR READINGS ARE SIMULATED</span> &bull; Treated output is non-potable without microbiological certification</p>
+            </div>
+        </div>
+        <div class="header-status">
+            <div class="status-pill" id="flowStatusPill">
+                <span class="dot"></span>
+                <span>FLOW: <strong id="hdrFlowStatus">IDLE</strong></span>
+            </div>
+            <div class="status-pill ok" id="espStatusPill">
+                <span class="dot"></span>
+                <span>ESP32: <strong id="hdrEspStatus">ONLINE</strong></span>
+            </div>
+            <div class="status-pill" id="valveStatusPill">
+                <span class="dot"></span>
+                <span>VALVE: <strong id="hdrValveStatus">CLOSED</strong></span>
+            </div>
+            <div class="status-pill" id="uvStatusPill">
+                <span class="dot"></span>
+                <span>UV-C: <strong id="hdrUvStatus">OFF (INTERLOCKED)</strong></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <main class="workspace">
+        <!-- Left Panel: Sensor Dashboard & Charts -->
+        <aside class="panel left-panel">
+            <div class="panel-header">
+                <h2>Sensor Telemetry</h2>
+                <span class="badge-sim">SIMULATED</span>
+            </div>
+
+            <div class="sensor-grid">
+                <div class="sensor-card">
+                    <span class="label">Pre-Treatment Turbidity</span>
+                    <span class="value" id="valPreTurbidity">142.0 <small>NTU</small></span>
+                </div>
+                <div class="sensor-card">
+                    <span class="label">Post-Filtration Turbidity</span>
+                    <span class="value" id="valPostFiltTurbidity">-- <small>NTU</small></span>
+                </div>
+                <div class="sensor-card">
+                    <span class="label">Post-UV Turbidity</span>
+                    <span class="value" id="valPostUvTurbidity">-- <small>NTU</small></span>
+                </div>
+                <div class="sensor-card">
+                    <span class="label">pH Value</span>
+                    <span class="value" id="valPh">6.85 <small>pH</small></span>
+                </div>
+                <div class="sensor-card">
+                    <span class="label">TDS (Dissolved Solids)</span>
+                    <span class="value" id="valTds">485 <small>ppm</small></span>
+                </div>
+                <div class="sensor-card">
+                    <span class="label">Flow Rate</span>
+                    <span class="value" id="valFlowRate">0.00 <small>L/min</small></span>
+                </div>
+                <div class="sensor-card">
+                    <span class="label">Input Tank (Box 1)</span>
+                    <span class="value" id="valInputLevel">65 <small>%</small></span>
+                    <div class="mini-bar"><div class="mini-fill dirty" id="barInputLevel" style="width: 65%"></div></div>
+                </div>
+                <div class="sensor-card">
+                    <span class="label">Clean Tank (Box 2)</span>
+                    <span class="value" id="valCleanLevel">12 <small>%</small></span>
+                    <div class="mini-bar"><div class="mini-fill clean" id="barCleanLevel" style="width: 12%"></div></div>
+                </div>
+            </div>
+
+            <!-- Subsystem Status -->
+            <div class="subsystem-box">
+                <div class="sub-row"><span>UV Chamber Status</span><strong id="valUvStatus">OFF (Interlock Safe)</strong></div>
+                <div class="sub-row"><span>Auto-Valve Position</span><strong id="valValvePos">STANDBY</strong></div>
+                <div class="sub-row"><span>ESP32 Controller</span><strong id="valEspStatus" class="text-ok">CONNECTED (Wi-Fi/MQTT Sim)</strong></div>
+                <div class="sub-row"><span>Soak Pit Discharge</span><strong id="valHoldingLevel">IDLE</strong></div>
+            </div>
+
+            <!-- Configurable Decision Logic -->
+            <div class="config-box">
+                <h3>ESP32 Valve Decision Thresholds</h3>
+                <p class="config-note">Configurable routing rules. Note: pH, turbidity &amp; TDS alone do not prove microbial safety; UV-C does not remove dissolved salts (TDS).</p>
+                <div class="config-row">
+                    <label for="cfgMaxTurbidity">Max Pre-UV Turbidity (NTU)</label>
+                    <input type="number" id="cfgMaxTurbidity" value="25" min="5" max="100" step="1">
+                </div>
+                <div class="config-row">
+                    <label for="cfgMinPh">Allowed pH Range</label>
+                    <div class="range-pair">
+                        <input type="number" id="cfgMinPh" value="6.0" min="4" max="8" step="0.1">
+                        <span>to</span>
+                        <input type="number" id="cfgMaxPh" value="8.5" min="6" max="10" step="0.1">
+                    </div>
+                </div>
+                <div class="config-row">
+                    <label for="cfgMaxTds">Max TDS Threshold (ppm)</label>
+                    <input type="number" id="cfgMaxTds" value="800" min="100" max="2000" step="25">
+                </div>
+            </div>
+
+            <!-- Real-Time Charts -->
+            <div class="charts-section">
+                <div class="chart-card">
+                    <h3>Turbidity Profile (NTU)</h3>
+                    <canvas id="turbidityChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>pH, TDS (x100) &amp; Flow Rate</h3>
+                    <canvas id="qualityChart"></canvas>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Center Panel: 3D Digital Twin Viewport -->
+        <section class="viewport-panel">
+            <div id="scene"></div>
+
+            <!-- Viewport Controls -->
+            <div class="viewport-toolbar">
+                <button id="resetCamBtn" class="vp-btn" title="Reset Camera View">Reset Camera</button>
+                <button id="toggleLabelsBtn" class="vp-btn active" title="Toggle 3D Component Labels">Labels: ON</button>
+                <button id="isoViewBtn" class="vp-btn">Iso View</button>
+                <button id="topViewBtn" class="vp-btn">Top View</button>
+                <button id="frontViewBtn" class="vp-btn">Front View</button>
+            </div>
+
+            <div class="viewport-hint">
+                <span><strong>Drag:</strong> Rotate</span> &bull;
+                <span><strong>Scroll:</strong> Zoom</span> &bull;
+                <span><strong>Right-Click:</strong> Pan</span> &bull;
+                <span><strong>Click Component:</strong> Inspect</span>
+            </div>
+
+            <!-- Component Inspector Popup -->
+            <div class="inspector-card hidden" id="inspectorCard">
+                <div class="inspector-header">
+                    <span class="inspector-tag" id="inspTag">COMPONENT</span>
+                    <button id="closeInspectorBtn" title="Close">&times;</button>
+                </div>
+                <h3 id="inspTitle">Component Name</h3>
+                <p id="inspDesc">Description of the component.</p>
+                <div class="insp-specs" id="inspSpecs"></div>
+            </div>
+        </section>
+
+        <!-- Right Panel: Controls & Alerts -->
+        <aside class="panel right-panel">
+            <div class="panel-header">
+                <h2>Simulation Controls</h2>
+                <span class="stage-counter" id="stageCounter">STAGE: IDLE</span>
+            </div>
+
+            <div class="controls-grid">
+                <button id="btnAddDirty" class="ctrl-btn accent-brown">1. Add Dirty Water</button>
+                <button id="btnStart" class="ctrl-btn accent-green">2. Start Treatment</button>
+                <button id="btnPause" class="ctrl-btn accent-amber">3. Pause</button>
+                <button id="btnReset" class="ctrl-btn accent-slate">4. Reset</button>
+                <button id="btnBypassOn" class="ctrl-btn accent-red">5. Activate Emergency Bypass</button>
+                <button id="btnBypassOff" class="ctrl-btn accent-blue">6. Deactivate Bypass</button>
+                <button id="btnTapOpen" class="ctrl-btn accent-cyan">7. Open Outlet Tap</button>
+                <button id="btnTapClose" class="ctrl-btn accent-slate">8. Close Outlet Tap</button>
+            </div>
+
+            <!-- Solid Waste & Residual Control Panel -->
+            <div class="waste-panel">
+                <div class="waste-header">
+                    <h3>Solid Waste &amp; Residual</h3>
+                    <span class="waste-status-tag" id="wasteStatusTag">IDLE</span>
+                </div>
+                <div class="waste-btn-row">
+                    <button id="btnWasteToggle" class="ctrl-btn accent-brown small-btn">Waste Removal: OFF</button>
+                    <button id="btnDrainValveToggle" class="ctrl-btn accent-slate small-btn">Drain Valve: CLOSED</button>
+                </div>
+                <div class="waste-btn-row">
+                    <button id="btnMaintToggle" class="ctrl-btn accent-amber small-btn">Maintenance Mode: OFF</button>
+                    <button id="btnEmptyWaste" class="ctrl-btn accent-slate small-btn">Clean Waste Section</button>
+                </div>
+                <div class="waste-metrics">
+                    <div class="sub-row">
+                        <span>Bottom Waste Level</span>
+                        <strong id="valWasteLevel">0 %</strong>
+                    </div>
+                    <div class="mini-bar"><div class="mini-fill waste" id="barWasteLevel" style="width: 0%"></div></div>
+                    <div class="sub-row">
+                        <span>Waste Collection Status</span>
+                        <strong id="valWasteStatus">STANDBY</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Alerts -->
+            <div class="alerts-section">
+                <h3>System Alerts &amp; Safety</h3>
+                <div class="alert-list" id="alertList">
+                    <div class="alert-item info">System initialized. Ready for wastewater treatment simulation.</div>
+                </div>
+            </div>
+
+            <!-- Stage-by-Stage Telemetry Log -->
+            <div class="stage-detail-box">
+                <h3>Active Operation Details</h3>
+                <p id="activeOpText">Press <strong>Start Treatment</strong> to pump greywater from the household inlet through the T-joint, Combined Cylindrical Filtration Chamber (Mesh &rarr; Activated Carbon &rarr; Coarse Sand &rarr; Gravel), sensors, auto-valve, and enclosed UV chamber.</p>
+            </div>
+
+            <!-- Non-potability notice -->
+            <div class="safety-footer">
+                <strong>Engineering Notice:</strong> Simulated water is for filtration &amp; process demonstration only. Not certified drinking water. UV-C chamber is fully enclosed with safety interlock.
+            </div>
+        </aside>
+    </main>
+
+    <!-- Bottom Panel: System Flow Visualization -->
+    <footer class="flow-panel">
+        <div class="flow-header">
+            <h3>System Process Flow &amp; Active Stage</h3>
+            <span class="flow-legend">
+                <span class="leg-item"><i class="leg-dot active"></i> Active Stage</span>
+                <span class="leg-item"><i class="leg-dot bypass"></i> Emergency Bypass / Diverted</span>
+                <span class="leg-item"><i class="leg-dot done"></i> Completed</span>
+            </span>
+        </div>
+        <div class="flow-tracks">
+            <!-- Main Treatment Path -->
+            <div class="flow-track main-track" id="mainFlowTrack">
+                <div class="flow-node" data-stage="dirty_tank">Household Greywater</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node" data-stage="inlet_pipe">Inlet PVC Pipe</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node" data-stage="t_joint">T-Joint</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node" data-stage="filtration_chamber">Combined Cylindrical Filtration Chamber</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node" data-stage="pre_uv">Pre-UV Sensors</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node" data-stage="auto_valve">Automatic Valve</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node" data-stage="uv_chamber">Enclosed UV Chamber</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node" data-stage="post_uv">Post-UV Sensors</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node" data-stage="clean_tank">Clean Water Storage Tank</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node" data-stage="outlet_tap">Outlet Tap</div>
+            </div>
+            <!-- Direct Waste & Bypass Branch -->
+            <div class="flow-track bypass-track">
+                <span class="bypass-label">Waste &amp; Bypass Branch:</span>
+                <div class="flow-node small" data-stage="t_joint_ref">Chamber Bottom Waste / T-Joint</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node small" data-stage="bypass_valve">Direct PVC Waste Pipe</div>
+                <span class="flow-arrow">&rarr;</span>
+                <div class="flow-node small" data-stage="soak_pit">Existing Soak Pit</div>
+            </div>
+        </div>
+    </footer>
+
+    <script type="module" src="script.js"></script>
+</body>
+</html>
